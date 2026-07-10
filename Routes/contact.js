@@ -1,7 +1,9 @@
 const express = require('express')
 const routers = express.Router()
 const Contact=require('../models/Contact')
-routers.post('/add-contact', async(req, res) => {
+const checkAuth=require('../middleware/CheckAuth')
+const jwt=require('jsonwebtoken')
+routers.post('/add-contact',checkAuth, async(req, res) => {
     // const newContact= new Contact({
     //     fullname:req.body.fullname,
     //     email:req.body.email,
@@ -16,13 +18,18 @@ routers.post('/add-contact', async(req, res) => {
     // .catch(err=>{
     //     res.status(500).json({error:err})
     // })
+       
     try{
+        const token = req.headers.authorization.split(" ")[1]
+        const user=await jwt.verify(token,'DipSingh')
+        console.log(user._id)
         const newContact=new Contact({
             fullname:req.body.fullname,
             email:req.body.email,
             phone:req.body.phone,
             gender:req.body.gender,
-            address:req.body.address
+            address:req.body.address,
+            userId:user._id
         })
         const result=await (await newContact.save())
        res.status(200).json({
@@ -30,6 +37,7 @@ routers.post('/add-contact', async(req, res) => {
        })
     }
     catch(err){
+        console.log(err)
         res.status(500).json({
             error:err
         })
@@ -38,12 +46,26 @@ routers.post('/add-contact', async(req, res) => {
 
     
 })
-routers.get('/all-contact',async(req,res)=>{
+routers.get('/all-contact',checkAuth,async(req,res)=>{
     try{
-        const data=await Contact.find().select('id, fullname')
+        const token =req.headers.authorization.split(" ")[1]
+        const user=await jwt.verify(token,'DipSingh')
+        console.log(user._id)
+       
+    
+        
+     
+
+
+        const data =await Contact.find({userId: user._id}).select("_id fullname  phone gender userId")
+       
         res.status(200).json({
             contactList:data
         })
+  
+
+
+
 
     }
     catch(err){
@@ -55,10 +77,18 @@ routers.get('/all-contact',async(req,res)=>{
     }
      
 })
-routers.get('/findById/:id',async(req,res)=>{
+routers.get('/findById/:id',checkAuth,async(req,res)=>{
     try{
+        const token=req.headers.authorization.split(" ")[1]
+        const user= await jwt.verify(token,'DipSingh')
         const dataStore= await Contact.findById(req.params.id)
-        console.log(dataStore)
+        if(dataStore.userId !==user._id){
+            return res.status(500).json({
+                msg:"user id invalid"
+            })
+
+        }
+        
     res.status(200).json({
         contact:dataStore
         
@@ -72,9 +102,11 @@ routers.get('/findById/:id',async(req,res)=>{
 
     }
 })
-routers.get('/byGender/:gender',async(req,res)=>{
+routers.get('/byGender/:gender',checkAuth,async(req,res)=>{
     try{
-        const data =await Contact.find({gender:req.params.gender})
+        const token= req.headers.authorization.split(" ")[1];
+        const user= await jwt.verify(token, 'DipSingh')
+        const data =await Contact.find({gender:req.params.gender, userId:user._id})
         res.status(200).json({
             contact:data
         })
@@ -93,6 +125,20 @@ routers.get('/byGender/:gender',async(req,res)=>{
 // delete api
 routers.delete('/:id', async(req,res)=>{
     try{
+        const token=req.headers.authorization.split(" ")[1]
+        const user= await jwt.verify(token,'DipSingh')
+       
+        const data= await Contact.findById(req.params.id)
+        console.log(data)
+        // console.log("hello")
+
+        if(user._id!==data.userId){
+            return res.status(500).json({
+                msg:"invalid id"
+
+            })
+        }
+            console.log("hello")
         await Contact.deleteOne({_id:req.params.id})
         res.status(200).json(
             {msg:'deleted successfully'}
