@@ -65,12 +65,17 @@ routers.get('/all-contact',checkAuth,async(req,res)=>{
     try{
         const token =req.headers.authorization.split(" ")[1]
         const user=await jwt.verify(token,'DipSingh')
-        console.log(user._id)
+        // console.log(user._id)
         console.log(req.query.page, req.query.limit)
+        const page =parseInt(req.query.page);
+        const limit =parseInt(req.query.limit)
+        const skip=(page-1)*limit
 
-        const data =await Contact.find({userId: user._id}).select("_id fullname  phone gender userId imageUrl imageId")
-        // .skip(2).limit(3)
-       
+        const data =await Contact.find({userId: user._id}).populate('userId',"fullname phone gmail")
+        .select("_id fullname  phone gender userId imageUrl imageId")
+    
+        .skip(skip).limit(limit)
+        console.log(data)
         res.status(200).json({
             contactList:data
         })
